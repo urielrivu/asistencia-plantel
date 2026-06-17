@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Sistema Institucional — Firebase</title>
+<!-- QR Code -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<!-- Firebase v10 (compat mode — sin bundler) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+:root{
+  --bg:#080F1E;--surface:#0E1A2E;--surface2:#142038;--surface3:#1A2A48;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);
+  --blue:#2563EB;--blue2:#3B82F6;--teal:#06B6D4;--green:#10B981;
+  --amber:#F59E0B;--red:#EF4444;--violet:#8B5CF6;--pink:#EC4899;
+  --text:#F1F5F9;--text2:#94A3B8;--text3:#475569;
+  --card-bg:#FFFFFF;--card-text:#1E293B;--card-sub:#64748B;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;}
+
+/* HEADER */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 16px;display:flex;align-items:center;gap:12px;height:56px;flex-shrink:0;position:relative;z-index:50;}
+.header-logo{font-family:'Plus Jakarta Sans',sans-serif;font-size:15px;font-weight:800;background:linear-gradient(135deg,var(--blue2),var(--teal));-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap;}
+.header-logo span{font-size:18px;margin-right:6px;-webkit-text-fill-color:initial;}
+.header-user{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text2);}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--blue),var(--violet));display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;flex-shrink:0;}
+.role-badge{padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;background:rgba(37,99,235,.2);color:var(--blue2);letter-spacing:.05em;}
+
+/* SYNC INDICATOR */
+.sync-dot{width:8px;height:8px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:background .3s;}
+.sync-dot.syncing{background:var(--amber);animation:syncPulse 1s infinite;}
+.sync-dot.synced{background:var(--green);}
+.sync-dot.error{background:var(--red);}
+@keyframes syncPulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* BOTTOM NAV */
+.bottom-nav{background:var(--surface);border-top:1px solid var(--border);display:flex;flex-shrink:0;}
+.nav-btn{flex:1;padding:10px 4px 8px;border:none;background:transparent;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--text3);font-size:10px;font-weight:600;cursor:pointer;transition:color .2s;letter-spacing:.03em;}
+.nav-btn .nav-icon{font-size:20px;line-height:1;}
+.nav-btn.active{color:var(--blue2);}
+
+/* PAGES */
+.pages{flex:1;overflow:hidden;position:relative;}
+.page{position:absolute;inset:0;overflow-y:auto;padding:16px;display:none;}
+.page.active{display:block;}
+.page::-webkit-scrollbar{width:4px;}
+.page::-webkit-scrollbar-track{background:transparent;}
+.page::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px;}
+
+/* TYPOGRAPHY */
+.page-title{font-family:'Plus Jakarta Sans',sans-serif;font-size:20px;font-weight:800;color:var(--text);margin-bottom:4px;}
+.page-sub{font-size:13px;color:var(--text2);margin-bottom:18px;}
+
+/* CARDS */
+.card{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:12px;}
+.card-white{background:var(--card-bg);color:var(--card-text);border-radius:14px;padding:18px;margin-bottom:12px;}
+.card-title{font-size:12px;font-weight:700;color:var(--text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px;}
+
+/* FORM */
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px;letter-spacing:.03em;}
+.field input,.field select,.field textarea{width:100%;padding:10px 13px;border:1.5px solid var(--border2);border-radius:10px;font-size:14px;font-family:'Inter',sans-serif;background:var(--surface3);color:var(--text);transition:border .2s;-webkit-appearance:none;}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--blue2);}
+.field select option{background:var(--surface2);}
+.field textarea{resize:none;height:72px;}
+
+/* BUTTONS */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:10px;border:none;font-size:14px;font-weight:700;font-family:'Inter',sans-serif;cursor:pointer;transition:opacity .15s,transform .1s;width:100%;}
+.btn:disabled{opacity:.35;cursor:not-allowed;}
+.btn:not(:disabled):active{transform:scale(.97);}
+.btn-primary{background:linear-gradient(135deg,var(--blue),var(--blue2));color:#fff;margin-bottom:8px;}
+.btn-teal{background:linear-gradient(135deg,#0891B2,var(--teal));color:#fff;margin-bottom:8px;}
+.btn-green{background:linear-gradient(135deg,#059669,var(--green));color:#fff;margin-bottom:8px;}
+.btn-red{background:linear-gradient(135deg,#DC2626,var(--red));color:#fff;margin-bottom:8px;}
+.btn-violet{background:linear-gradient(135deg,#7C3AED,var(--violet));color:#fff;margin-bottom:8px;}
+.btn-amber{background:linear-gradient(135deg,#D97706,var(--amber));color:#fff;margin-bottom:8px;}
+.btn-ghost{background:var(--surface3);color:var(--text);border:1px solid var(--border2);margin-bottom:8px;}
+.btn-sm{padding:8px 14px;font-size:12px;border-radius:8px;width:auto;margin-bottom:0;}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;}
+.badge-green{background:rgba(16,185,129,.15);color:var(--green);}
+.badge-red{background:rgba(239,68,68,.15);color:var(--red);}
+.badge-blue{background:rgba(59,130,246,.15);color:var(--blue2);}
+.badge-amber{background:rgba(245,158,11,.15);color:var(--amber);}
+.badge-violet{background:rgba(139,92,246,.15);color:var(--violet);}
+.badge-teal{background:rgba(6,182,212,.15);color:var(--teal);}
+
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.stat-card{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px;}
+.stat-num{font-family:'Plus Jakarta Sans',sans-serif;font-size:26px;font-weight:800;}
+.stat-lbl{font-size:11px;color:var(--text2);margin-top:2px;}
+.stat-card.blue .stat-num{color:var(--blue2);}
+.stat-card.green .stat-num{color:var(--green);}
+.stat-card.amber .stat-num{color:var(--amber);}
+.stat-card.red .stat-num{color:var(--red);}
+
+/* GEO */
+.geo-box{border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;margin-bottom:12px;border:1.5px solid transparent;transition:all .3s;}
+.geo-box.checking{background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.3);}
+.geo-box.inside{background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.3);}
+.geo-box.outside{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.3);}
+.geo-box.demo{background:rgba(139,92,246,.08);border-color:rgba(139,92,246,.3);}
+.geo-icon{font-size:26px;flex-shrink:0;}
+.geo-title{font-size:14px;font-weight:700;}
+.geo-sub{font-size:11px;color:var(--text2);margin-top:2px;}
+
+/* LIST ITEMS */
+.list-item{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:13px 15px;margin-bottom:8px;display:flex;align-items:center;gap:12px;}
+.list-item-icon{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:18px;flex-shrink:0;}
+.li-green{background:rgba(16,185,129,.12);}
+.li-red{background:rgba(239,68,68,.12);}
+.li-blue{background:rgba(59,130,246,.12);}
+.li-violet{background:rgba(139,92,246,.12);}
+.li-amber{background:rgba(245,158,11,.12);}
+.li-teal{background:rgba(6,182,212,.12);}
+.list-item-body{flex:1;min-width:0;}
+.li-title{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.li-sub{font-size:11px;color:var(--text2);margin-top:2px;}
+.list-item-meta{text-align:right;flex-shrink:0;}
+.li-time{font-size:12px;font-weight:600;}
+.li-date{font-size:10px;color:var(--text2);}
+
+/* CONFERENCE CARD */
+.conf-card{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:10px;position:relative;overflow:hidden;}
+.conf-card::before{content:'';position:absolute;top:0;left:0;width:4px;height:100%;background:linear-gradient(180deg,var(--blue),var(--teal));}
+.conf-card.violet::before{background:linear-gradient(180deg,var(--violet),var(--pink));}
+.conf-card.green::before{background:linear-gradient(180deg,var(--green),var(--teal));}
+.conf-name{font-size:15px;font-weight:700;margin-bottom:4px;}
+.conf-meta{font-size:12px;color:var(--text2);display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+.conf-actions{display:flex;gap:8px;flex-wrap:wrap;}
+
+/* QR */
+.qr-wrapper{background:var(--card-bg);border-radius:16px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:12px;}
+.qr-label{font-size:13px;font-weight:700;color:var(--card-text);text-align:center;}
+.qr-sub{font-size:11px;color:var(--card-sub);text-align:center;}
+
+/* SCAN */
+.scan-area{background:var(--surface2);border:2px dashed var(--border2);border-radius:14px;padding:32px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;margin-bottom:12px;cursor:pointer;transition:border-color .2s,background .2s;}
+.scan-area:hover{border-color:var(--blue2);background:rgba(37,99,235,.05);}
+.scan-icon{font-size:48px;}
+.scan-title{font-size:15px;font-weight:700;}
+.scan-sub{font-size:12px;color:var(--text2);}
+
+/* SCHEDULE */
+.sched-day{background:var(--surface3);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;color:var(--text2);margin-bottom:8px;letter-spacing:.05em;}
+.sched-item{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);}
+.sched-item:last-child{border-bottom:none;}
+.sched-time{font-size:12px;font-weight:700;color:var(--blue2);width:48px;flex-shrink:0;padding-top:2px;}
+.sched-content{flex:1;}
+.sched-title{font-size:13px;font-weight:600;}
+.sched-detail{font-size:11px;color:var(--text2);margin-top:2px;}
+
+/* TABS */
+.tabs{display:flex;gap:4px;background:var(--surface3);border-radius:10px;padding:4px;margin-bottom:14px;}
+.tab{flex:1;padding:7px 4px;border:none;border-radius:7px;background:transparent;color:var(--text2);font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;text-align:center;}
+.tab.active{background:var(--blue);color:#fff;}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:flex-end;justify-content:center;z-index:200;padding:0;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border-radius:20px 20px 0 0;padding:24px;width:100%;max-height:90vh;overflow-y:auto;animation:slideUp .25s ease;}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-handle{width:36px;height:4px;background:var(--border2);border-radius:999px;margin:0 auto 20px;}
+.modal-title{font-family:'Plus Jakarta Sans',sans-serif;font-size:18px;font-weight:800;margin-bottom:6px;}
+.modal-sub{font-size:13px;color:var(--text2);margin-bottom:18px;line-height:1.5;}
+
+/* SEARCH */
+.search-wrap{position:relative;margin-bottom:12px;}
+.search-wrap input{padding-left:36px;}
+.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none;}
+
+/* TOAST */
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--surface3);color:var(--text);padding:11px 18px;border-radius:12px;font-size:13px;font-weight:500;border:1px solid var(--border2);z-index:999;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap;max-width:90vw;white-space:normal;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,.4);}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* FIREBASE CONFIG SCREEN */
+#firebase-screen{position:fixed;inset:0;background:var(--bg);z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:24px;overflow-y:auto;}
+.fb-logo{font-family:'Plus Jakarta Sans',sans-serif;font-size:26px;font-weight:800;background:linear-gradient(135deg,var(--blue2),var(--teal));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:4px;text-align:center;}
+.fb-sub{font-size:13px;color:var(--text2);text-align:center;margin-bottom:20px;line-height:1.6;}
+.fb-box{background:var(--surface2);border:1px solid var(--border);border-radius:18px;padding:22px;width:100%;max-width:420px;}
+.fb-step{display:flex;gap:12px;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border);}
+.fb-step:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0;}
+.fb-step-num{width:28px;height:28px;border-radius:50%;background:var(--blue);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;flex-shrink:0;margin-top:2px;}
+.fb-step-content{flex:1;}
+.fb-step-title{font-size:14px;font-weight:700;margin-bottom:4px;}
+.fb-step-desc{font-size:12px;color:var(--text2);line-height:1.6;}
+.fb-step-desc a{color:var(--blue2);text-decoration:none;}
+.fb-step-desc code{background:var(--surface3);padding:2px 6px;border-radius:4px;font-size:11px;font-family:monospace;}
+.fb-divider{height:1px;background:var(--border);margin:16px 0;}
+.fb-alert{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:12px;font-size:12px;color:var(--amber);line-height:1.6;margin-bottom:16px;}
+.fb-alert b{color:#fff;}
+
+/* LOGIN */
+#login-screen{position:fixed;inset:0;background:var(--bg);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;overflow-y:auto;}
+.login-logo{font-family:'Plus Jakarta Sans',sans-serif;font-size:28px;font-weight:800;background:linear-gradient(135deg,var(--blue2),var(--teal));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:6px;text-align:center;}
+.login-sub{font-size:14px;color:var(--text2);text-align:center;margin-bottom:24px;}
+.login-box{background:var(--surface2);border:1px solid var(--border);border-radius:18px;padding:24px;width:100%;max-width:360px;}
+.login-role-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px;}
+.role-card{background:var(--surface3);border:2px solid var(--border);border-radius:12px;padding:16px 10px;text-align:center;cursor:pointer;transition:all .2s;}
+.role-card:hover,.role-card.sel{border-color:var(--blue2);background:rgba(37,99,235,.1);}
+.role-card .rc-icon{font-size:28px;margin-bottom:6px;}
+.role-card .rc-label{font-size:12px;font-weight:700;color:var(--text2);}
+.role-card.sel .rc-label{color:var(--blue2);}
+
+/* MISC */
+.chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.chip{padding:5px 12px;border-radius:999px;font-size:11px;font-weight:700;border:1.5px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;transition:all .2s;}
+.chip.active{background:var(--blue);border-color:var(--blue);color:#fff;}
+.progress-bar{height:6px;border-radius:999px;background:var(--surface3);margin-top:8px;overflow:hidden;}
+.progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--teal));transition:width .5s;}
+.empty{padding:40px 20px;text-align:center;}
+.empty-icon{font-size:40px;margin-bottom:10px;}
+.empty-title{font-size:15px;font-weight:700;color:var(--text2);margin-bottom:4px;}
+.empty-sub{font-size:12px;color:var(--text3);}
+
+@media(min-width:540px){body{max-width:540px;margin:0 auto;border-left:1px solid var(--border);border-right:1px solid var(--border);}.modal{max-width:540px;}}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════
+     PANTALLA 1: CONFIGURAR FIREBASE
+══════════════════════════════ -->
+<div id="firebase-screen">
+  <div class="fb-logo">🔥 Conectar Firebase</div>
+  <div class="fb-sub">Sigue estos pasos una sola vez para conectar<br>tu base de datos en la nube</div>
+
+  <div class="fb-box">
+    <div class="fb-alert">
+      ⚠️ <b>Solo necesitas hacer esto una vez.</b> Después de guardar tu configuración, la app recordará los datos y se conectará automáticamente cada vez.
+    </div>
+
+    <div class="fb-step">
+      <div class="fb-step-num">1</div>
+      <div class="fb-step-content">
+        <div class="fb-step-title">Ir a Firebase Console</div>
+        <div class="fb-step-desc">
+          Abre <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a> con tu cuenta de Google y crea un nuevo proyecto.<br><br>
+          Nombre sugerido: <code>sistema-institucional</code>
+        </div>
+      </div>
+    </div>
+
+    <div class="fb-step">
+      <div class="fb-step-num">2</div>
+      <div class="fb-step-content">
+        <div class="fb-step-title">Activar Firestore Database</div>
+        <div class="fb-step-desc">
+          En el menú lateral ve a <b>Firestore Database</b> → <b>Crear base de datos</b> → Selecciona <b>Modo de prueba</b> → elige la región <b>nam5 (us-central)</b> → Listo.
+        </div>
+      </div>
+    </div>
+
+    <div class="fb-step">
+      <div class="fb-step-num">3</div>
+      <div class="fb-step-content">
+        <div class="fb-step-title">Obtener las credenciales</div>
+        <div class="fb-step-desc">
+          En tu proyecto ve a ⚙️ <b>Configuración del proyecto</b> → pestaña <b>General</b> → baja hasta <b>Tus apps</b> → clic en <b>&lt;/&gt; Web</b> → registra la app → copia el objeto <code>firebaseConfig</code>.
+        </div>
+      </div>
+    </div>
+
+    <div class="fb-step">
+      <div class="fb-step-num">4</div>
+      <div class="fb-step-content">
+        <div class="fb-step-title">Pega tu configuración aquí</div>
+        <div class="fb-step-desc" style="margin-bottom:10px">Copia los valores del objeto <code>firebaseConfig</code> de tu proyecto:</div>
+        <div class="field"><label>API Key</label><input type="text" id="fb-apiKey" placeholder="AIzaSy…"></div>
+        <div class="field"><label>Auth Domain</label><input type="text" id="fb-authDomain" placeholder="mi-proyecto.firebaseapp.com"></div>
+        <div class="field"><label>Project ID</label><input type="text" id="fb-projectId" placeholder="mi-proyecto-12345"></div>
+        <div class="field"><label>Storage Bucket</label><input type="text" id="fb-storageBucket" placeholder="mi-proyecto.appspot.com"></div>
+        <div class="field"><label>Messaging Sender ID</label><input type="text" id="fb-messagingSenderId" placeholder="123456789"></div>
+        <div class="field" style="margin-bottom:0"><label>App ID</label><input type="text" id="fb-appId" placeholder="1:123…:web:abc…"></div>
+      </div>
+    </div>
+
+    <div class="fb-divider"></div>
+    <button class="btn btn-primary" onclick="guardarFirebaseConfig()" style="margin-bottom:8px">
+      🔥 Conectar a Firebase
+    </button>
+    <button class="btn btn-ghost" onclick="usarModoDemo()" style="margin-bottom:0">
+      🔧 Usar modo local (sin nube)
+    </button>
+  </div>
+  <p style="font-size:11px;color:var(--text3);text-align:center;margin-top:16px;padding:0 20px">
+    Tus credenciales se guardan solo en este dispositivo.<br>Firebase es gratuito para hasta 50,000 lecturas/día.
+  </p>
+</div>
+
+<!-- ══════════════════════════════
+     PANTALLA 2: LOGIN
+══════════════════════════════ -->
+<div id="login-screen" style="display:none">
+  <div class="login-logo">🏫 AsistencIA Pro</div>
+  <div class="login-sub">Sistema Institucional de Control y Gestión<br>
+    <span id="login-db-badge" style="font-size:11px;padding:2px 8px;border-radius:999px;display:inline-block;margin-top:4px"></span>
+  </div>
+  <div class="login-box">
+    <div class="card-title" style="margin-bottom:14px">¿Con qué perfil entras hoy?</div>
+    <div class="login-role-grid">
+      <div class="role-card sel" onclick="selectRole(this,'Administrador','ADMIN')">
+        <div class="rc-icon">👨‍💼</div><div class="rc-label">Administrador</div>
+      </div>
+      <div class="role-card" onclick="selectRole(this,'Docente','DOCENTE')">
+        <div class="rc-icon">👩‍🏫</div><div class="rc-label">Docente</div>
+      </div>
+      <div class="role-card" onclick="selectRole(this,'Administrativo','ADMIN_STAFF')">
+        <div class="rc-icon">🗂️</div><div class="rc-label">Administrativo</div>
+      </div>
+      <div class="role-card" onclick="selectRole(this,'Alumno','ALUMNO')">
+        <div class="rc-icon">🎓</div><div class="rc-label">Alumno</div>
+      </div>
+    </div>
+    <div class="field"><label>Nombre completo</label><input type="text" id="login-name" placeholder="Tu nombre completo"></div>
+    <div class="field"><label>Número de empleado / matrícula</label><input type="text" id="login-id" placeholder="EMP-001 o ALU-2024-001"></div>
+    <button class="btn btn-primary" onclick="doLogin()" style="margin-top:4px;margin-bottom:0">Ingresar al sistema →</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     HEADER
+══════════════════════════════ -->
+<div class="header">
+  <div class="header-logo"><span>🏫</span>AsistencIA Pro</div>
+  <div class="header-user">
+    <div class="sync-dot" id="sync-dot" title="Estado de sincronización"></div>
+    <div id="hdr-role" class="role-badge">ADMIN</div>
+    <div id="hdr-name" style="font-size:12px;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
+    <div class="avatar" id="hdr-avatar">AG</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     PAGES
+══════════════════════════════ -->
+<div class="pages">
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="page-title">Panel de Control</div>
+    <div class="page-sub" id="dash-date">Cargando…</div>
+    <div class="stats-grid">
+      <div class="stat-card blue"><div class="stat-num" id="ds-total">—</div><div class="stat-lbl">Registros hoy</div></div>
+      <div class="stat-card green"><div class="stat-num" id="ds-dentro">—</div><div class="stat-lbl">Dentro ahora</div></div>
+      <div class="stat-card amber"><div class="stat-num" id="ds-confs">—</div><div class="stat-lbl">Conferencias hoy</div></div>
+      <div class="stat-card red"><div class="stat-num" id="ds-eventos">—</div><div class="stat-lbl">Eventos hoy</div></div>
+    </div>
+    <div class="card"><div class="card-title">Presentes en el plantel</div><div id="dash-presentes"><div class="empty"><div class="empty-icon">⏳</div><div class="empty-title">Cargando…</div></div></div></div>
+    <div class="card"><div class="card-title">Próximas actividades</div><div id="dash-proximas"></div></div>
+    <div class="card"><div class="card-title">Últimos registros</div><div id="dash-recientes"></div></div>
+  </div>
+
+  <!-- ASISTENCIA -->
+  <div class="page" id="page-asistencia">
+    <div class="page-title">Control de Asistencia</div>
+    <div class="page-sub">Registro verificado por GPS del plantel</div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab(this,['tab-registrar','tab-qr-id','tab-historial'],'tab-registrar')">Registrar</button>
+      <button class="tab" onclick="switchTab(this,['tab-registrar','tab-qr-id','tab-historial'],'tab-qr-id');generatePersonalQR()">Mi QR</button>
+      <button class="tab" onclick="switchTab(this,['tab-registrar','tab-qr-id','tab-historial'],'tab-historial');cargarHistorial()">Historial</button>
+    </div>
+    <div id="tab-registrar">
+      <div class="card">
+        <div class="card-title">Datos del trabajador</div>
+        <div class="field"><label>Nombre</label><input type="text" id="as-nombre"></div>
+        <div class="field"><label>Categoría</label>
+          <select id="as-cat"><option value="">Seleccionar…</option><option value="docente">Docente</option><option value="administrativo">Administrativo</option><option value="trabajador">Trabajador</option><option value="directivo">Directivo</option></select>
+        </div>
+        <div class="field"><label>ID / Empleado</label><input type="text" id="as-id"></div>
+      </div>
+      <div class="geo-box checking" id="geo-status">
+        <div class="geo-icon">📡</div>
+        <div><div class="geo-title">Verificando ubicación…</div><div class="geo-sub" id="geo-sub-text">Obteniendo señal GPS</div></div>
+      </div>
+      <button class="btn btn-green" id="btn-entrada" onclick="registrarAsistencia('ENTRADA')" disabled>✅ Registrar ENTRADA</button>
+      <button class="btn btn-red" id="btn-salida" onclick="registrarAsistencia('SALIDA')" disabled>🚪 Registrar SALIDA</button>
+      <button class="btn btn-ghost" onclick="solicitarGPS()">🔄 Actualizar GPS</button>
+      <div class="card" style="margin-top:4px">
+        <div class="card-title">Seguridad activa</div>
+        <div style="font-size:13px;color:var(--text2);line-height:1.7">
+          🛡️ Geofencing: radio de <b id="geo-radio-lbl" style="color:var(--teal)">100 m</b><br>
+          ☁️ Datos sincronizados en la nube en tiempo real<br>
+          📍 Coordenadas GPS guardadas por registro
+        </div>
+      </div>
+    </div>
+    <div id="tab-qr-id" style="display:none">
+      <div class="qr-wrapper"><div id="qr-personal-canvas"></div><div class="qr-label" id="qr-personal-name">—</div><div class="qr-sub" id="qr-personal-id">—</div></div>
+      <button class="btn btn-ghost" onclick="generatePersonalQR()">🔄 Regenerar QR</button>
+    </div>
+    <div id="tab-historial" style="display:none">
+      <div class="search-wrap"><span class="search-icon">🔍</span><input type="text" placeholder="Buscar…" oninput="filtrarHistorial(this.value)" style="padding-left:36px;"></div>
+      <div class="chip-row">
+        <button class="chip active" data-f="todos" onclick="setHistFilter(this)">Todos</button>
+        <button class="chip" data-f="ENTRADA" onclick="setHistFilter(this)">Entradas</button>
+        <button class="chip" data-f="SALIDA" onclick="setHistFilter(this)">Salidas</button>
+        <button class="chip" data-f="docente" onclick="setHistFilter(this)">Docentes</button>
+      </div>
+      <div id="historial-lista"><div class="empty"><div class="empty-icon">📋</div><div class="empty-title">Cargando registros…</div></div></div>
+    </div>
+  </div>
+
+  <!-- CONFERENCIAS -->
+  <div class="page" id="page-conferencias">
+    <div class="page-title">Conferencias</div>
+    <div class="page-sub">Gestión y asistencia por QR en tiempo real</div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab(this,['ctab-lista','ctab-nueva','ctab-escanear'],'ctab-lista');cargarConferencias()">Lista</button>
+      <button class="tab" onclick="switchTab(this,['ctab-lista','ctab-nueva','ctab-escanear'],'ctab-nueva')">+ Nueva</button>
+      <button class="tab" onclick="switchTab(this,['ctab-lista','ctab-nueva','ctab-escanear'],'ctab-escanear');fillScanSel()">Escanear QR</button>
+    </div>
+    <div id="ctab-lista"><div id="conf-lista"><div class="empty"><div class="empty-icon">🎤</div><div class="empty-title">Cargando…</div></div></div></div>
+    <div id="ctab-nueva" style="display:none">
+      <div class="card">
+        <div class="card-title">Nueva conferencia / evento</div>
+        <div class="field"><label>Nombre</label><input type="text" id="cn-nombre" placeholder="Taller de Innovación…"></div>
+        <div class="field"><label>Ponente</label><input type="text" id="cn-ponente" placeholder="Nombre del ponente"></div>
+        <div class="field"><label>Lugar</label><input type="text" id="cn-lugar" placeholder="Auditorio Principal"></div>
+        <div class="field"><label>Fecha</label><input type="date" id="cn-fecha"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="field"><label>Inicio</label><input type="time" id="cn-inicio"></div>
+          <div class="field"><label>Fin</label><input type="time" id="cn-fin"></div>
+        </div>
+        <div class="field"><label>Capacidad</label><input type="number" id="cn-cap" placeholder="100" min="1"></div>
+        <div class="field"><label>Tipo</label>
+          <select id="cn-tipo"><option value="conferencia">Conferencia</option><option value="taller">Taller</option><option value="seminario">Seminario</option><option value="curso">Curso</option><option value="reunion">Reunión</option></select>
+        </div>
+        <button class="btn btn-violet" onclick="crearConferencia()">✨ Crear y generar QR</button>
+      </div>
+    </div>
+    <div id="ctab-escanear" style="display:none">
+      <div class="card">
+        <div class="card-title">Conferencia activa</div>
+        <div class="field"><select id="scan-conf-sel" onchange="updateScanConf()"><option value="">Elegir…</option></select></div>
+        <div id="scan-conf-info" style="display:none">
+          <div class="badge badge-green" id="scan-conf-badge">● Activa</div>
+          <div id="scan-conf-name" style="font-size:14px;font-weight:700;margin:6px 0 2px"></div>
+          <div id="scan-conf-detail" style="font-size:12px;color:var(--text2)"></div>
+          <div class="progress-bar"><div class="progress-fill" id="scan-progress" style="width:0%"></div></div>
+          <div style="font-size:11px;color:var(--text2);margin-top:4px" id="scan-capacity">0 / 0</div>
+        </div>
+      </div>
+      <div class="scan-area" onclick="simularEscaneoQR()">
+        <div class="scan-icon">📷</div>
+        <div class="scan-title">Escanear QR del alumno</div>
+        <div class="scan-sub">Toca para simular (en producción: cámara real)</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Registro manual</div>
+        <div class="field"><label>Nombre</label><input type="text" id="man-nombre" placeholder="Nombre del alumno"></div>
+        <div class="field"><label>Matrícula</label><input type="text" id="man-matricula" placeholder="ALU-2024-001"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-green btn-sm" onclick="registrarQRManual('ENTRADA')" style="flex:1">✅ Entrada</button>
+          <button class="btn btn-red btn-sm" onclick="registrarQRManual('SALIDA')" style="flex:1">🚪 Salida</button>
+        </div>
+      </div>
+      <div class="card"><div class="card-title">Asistentes registrados</div><div id="scan-asistentes-lista"><div class="empty"><div class="empty-icon">👥</div><div class="empty-title">Sin registros</div></div></div></div>
+    </div>
+  </div>
+
+  <!-- HORARIOS -->
+  <div class="page" id="page-horarios">
+    <div class="page-title">Horarios y Turnos</div>
+    <div class="page-sub">Clases, guardias y actividades</div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab(this,['htab-clases','htab-guardias','htab-nuevo'],'htab-clases');renderHorarios()">Clases</button>
+      <button class="tab" onclick="switchTab(this,['htab-clases','htab-guardias','htab-nuevo'],'htab-guardias');renderGuardias()">Guardias</button>
+      <button class="tab" onclick="switchTab(this,['htab-clases','htab-guardias','htab-nuevo'],'htab-nuevo')">+ Agregar</button>
+    </div>
+    <div id="htab-clases">
+      <div class="chip-row" id="dia-chips">
+        <button class="chip active" data-d="LUN" onclick="setDiaFilter(this)">Lun</button>
+        <button class="chip" data-d="MAR" onclick="setDiaFilter(this)">Mar</button>
+        <button class="chip" data-d="MIE" onclick="setDiaFilter(this)">Mié</button>
+        <button class="chip" data-d="JUE" onclick="setDiaFilter(this)">Jue</button>
+        <button class="chip" data-d="VIE" onclick="setDiaFilter(this)">Vie</button>
+      </div>
+      <div id="horario-lista"></div>
+    </div>
+    <div id="htab-guardias" style="display:none"><div id="guardias-lista"></div></div>
+    <div id="htab-nuevo" style="display:none">
+      <div class="card">
+        <div class="card-title">Programar</div>
+        <div class="field"><label>Tipo</label><select id="hn-tipo"><option value="clase">Clase</option><option value="guardia">Guardia</option><option value="actividad">Actividad</option></select></div>
+        <div class="field"><label>Nombre / Materia</label><input type="text" id="hn-nombre" placeholder="Matemáticas III"></div>
+        <div class="field"><label>Docente</label><input type="text" id="hn-docente" placeholder="Nombre del docente"></div>
+        <div class="field"><label>Aula</label><input type="text" id="hn-aula" placeholder="Aula 12-B"></div>
+        <div class="field"><label>Día</label>
+          <select id="hn-dia"><option value="LUN">Lunes</option><option value="MAR">Martes</option><option value="MIE">Miércoles</option><option value="JUE">Jueves</option><option value="VIE">Viernes</option><option value="SAB">Sábado</option><option value="TODOS">Todos los días</option></select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="field"><label>Inicio</label><input type="time" id="hn-inicio" value="07:00"></div>
+          <div class="field"><label>Fin</label><input type="time" id="hn-fin" value="08:00"></div>
+        </div>
+        <button class="btn btn-amber" onclick="agregarHorario()">📅 Programar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EVENTOS -->
+  <div class="page" id="page-eventos">
+    <div class="page-title">Eventos Institucionales</div>
+    <div class="page-sub">Actividades, ceremonias y programas</div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab(this,['etab-lista','etab-nuevo'],'etab-lista');cargarEventos()">Calendario</button>
+      <button class="tab" onclick="switchTab(this,['etab-lista','etab-nuevo'],'etab-nuevo')">+ Nuevo</button>
+    </div>
+    <div id="etab-lista"><div id="eventos-lista"><div class="empty"><div class="empty-icon">🎉</div><div class="empty-title">Cargando…</div></div></div></div>
+    <div id="etab-nuevo" style="display:none">
+      <div class="card">
+        <div class="card-title">Nuevo evento institucional</div>
+        <div class="field"><label>Nombre</label><input type="text" id="ev-nombre" placeholder="Ceremonia de Graduación"></div>
+        <div class="field"><label>Tipo</label><select id="ev-tipo"><option value="ceremonia">Ceremonia</option><option value="cultural">Cultural</option><option value="deportivo">Deportivo</option><option value="academico">Académico</option><option value="administrativo">Administrativo</option><option value="otro">Otro</option></select></div>
+        <div class="field"><label>Fecha</label><input type="date" id="ev-fecha"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="field"><label>Inicio</label><input type="time" id="ev-inicio"></div>
+          <div class="field"><label>Fin</label><input type="time" id="ev-fin"></div>
+        </div>
+        <div class="field"><label>Lugar</label><input type="text" id="ev-lugar" placeholder="Patio cívico"></div>
+        <div class="field"><label>Responsable</label><input type="text" id="ev-resp" placeholder="Nombre"></div>
+        <button class="btn btn-teal" onclick="crearEvento()">📅 Crear evento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN -->
+  <div class="page" id="page-reportes">
+    <div class="page-title">Administración</div>
+    <div class="page-sub">Configuración, reportes y exportación</div>
+    <div class="card" style="border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.05)" id="fb-status-card">
+      <div class="card-title">☁️ Estado de Firebase</div>
+      <div id="fb-status-content" style="font-size:13px;color:var(--text2)">Verificando conexión…</div>
+      <button class="btn btn-ghost btn-sm" onclick="document.getElementById('firebase-screen').style.display='flex';document.getElementById('login-screen').style.display='none'" style="margin-top:10px;width:auto">⚙️ Reconfigurar Firebase</button>
+    </div>
+    <div class="card">
+      <div class="card-title">⚙️ Geofencing</div>
+      <div class="field"><label>Latitud</label><input type="number" id="cfg-lat" value="19.7763" step="0.0001"></div>
+      <div class="field"><label>Longitud</label><input type="number" id="cfg-lng" value="-104.3601" step="0.0001"></div>
+      <div class="field"><label>Radio (metros)</label><input type="number" id="cfg-radio" value="100" min="30" max="500"></div>
+      <button class="btn btn-primary btn-sm" onclick="guardarConfig()" style="width:auto">💾 Guardar</button>
+    </div>
+    <div class="card"><div class="card-title">📊 Resumen</div><div id="rep-resumen"></div></div>
+    <div class="card">
+      <div class="card-title">📤 Exportar</div>
+      <button class="btn btn-ghost" onclick="exportarCSV('asistencia')">📋 Asistencia (CSV)</button>
+      <button class="btn btn-ghost" onclick="exportarCSV('conferencias')">🎤 Conferencias (CSV)</button>
+      <button class="btn btn-ghost" onclick="exportarCSV('eventos')">📅 Eventos (CSV)</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bottom-nav">
+  <button class="nav-btn active" onclick="navigate(this,'dashboard')"><span class="nav-icon">🏠</span>Inicio</button>
+  <button class="nav-btn" onclick="navigate(this,'asistencia')"><span class="nav-icon">👁️</span>Asistencia</button>
+  <button class="nav-btn" onclick="navigate(this,'conferencias')"><span class="nav-icon">🎤</span>Conferencias</button>
+  <button class="nav-btn" onclick="navigate(this,'horarios')"><span class="nav-icon">📅</span>Horarios</button>
+  <button class="nav-btn" onclick="navigate(this,'eventos')"><span class="nav-icon">🎉</span>Eventos</button>
+  <button class="nav-btn" id="nav-admin" onclick="navigate(this,'reportes')"><span class="nav-icon">⚙️</span>Admin</button>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="main-modal">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-title">Confirmar</div>
+    <div class="modal-sub" id="modal-body">…</div>
+    <div id="modal-extra"></div>
+    <div style="display:flex;gap:8px;margin-top:4px">
+      <button class="btn btn-ghost" style="flex:1;margin-bottom:0" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" style="flex:1;margin-bottom:0" id="modal-ok">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════
+//  FIREBASE CONFIG & INIT
+// ══════════════════════════════════════════════
+let db = null;
+let FIREBASE_MODE = false; // true = Firebase, false = localStorage
+
+function guardarFirebaseConfig(){
+  const cfg = {
+    apiKey:            document.getElementById('fb-apiKey').value.trim(),
+    authDomain:        document.getElementById('fb-authDomain').value.trim(),
+    projectId:         document.getElementById('fb-projectId').value.trim(),
+    storageBucket:     document.getElementById('fb-storageBucket').value.trim(),
+    messagingSenderId: document.getElementById('fb-messagingSenderId').value.trim(),
+    appId:             document.getElementById('fb-appId').value.trim()
+  };
+  if(!cfg.apiKey || !cfg.projectId){
+    showToast('⚠️ Ingresa al menos la API Key y el Project ID');
+    return;
+  }
+  localStorage.setItem('fb_config', JSON.stringify(cfg));
+  initFirebase(cfg);
+}
+
+function initFirebase(cfg){
+  try {
+    // Avoid re-initializing if already done
+    if(!firebase.apps.length){
+      firebase.initializeApp(cfg);
+    }
+    db = firebase.firestore();
+    // Test connection
+    setSyncState('syncing');
+    db.collection('_ping').doc('test').set({ ts: Date.now() })
+      .then(()=>{
+        FIREBASE_MODE = true;
+        setSyncState('synced');
+        showToast('🔥 Firebase conectado correctamente');
+        document.getElementById('firebase-screen').style.display = 'none';
+        document.getElementById('login-screen').style.display    = 'flex';
+        const badge = document.getElementById('login-db-badge');
+        badge.style.background = 'rgba(16,185,129,.15)';
+        badge.style.color = '#10B981';
+        badge.textContent = '☁️ Conectado a Firebase';
+        actualizarFBStatus();
+      })
+      .catch(err=>{
+        setSyncState('error');
+        showToast('❌ Error: ' + err.message);
+      });
+  } catch(e){
+    setSyncState('error');
+    showToast('❌ Configuración inválida: ' + e.message);
+  }
+}
+
+function usarModoDemo(){
+  FIREBASE_MODE = false;
+  db = null;
+  document.getElementById('firebase-screen').style.display = 'none';
+  document.getElementById('login-screen').style.display    = 'flex';
+  const badge = document.getElementById('login-db-badge');
+  badge.style.background = 'rgba(139,92,246,.15)';
+  badge.style.color = '#8B5CF6';
+  badge.textContent = '🔧 Modo local (sin nube)';
+  showToast('🔧 Usando almacenamiento local');
+}
+
+function setSyncState(state){
+  const dot = document.getElementById('sync-dot');
+  dot.className = 'sync-dot ' + state;
+  dot.title = {syncing:'Sincronizando…',synced:'Sincronizado con Firebase',error:'Error de conexión'}[state]||'';
+}
+
+function actualizarFBStatus(){
+  const el = document.getElementById('fb-status-content');
+  if(!el) return;
+  if(FIREBASE_MODE){
+    el.innerHTML = `<span style="color:var(--green)">✅ Conectado a Firebase Firestore</span><br>
+    <span style="font-size:12px">Proyecto: <b>${firebase.app().options.projectId}</b></span><br>
+    <span style="font-size:12px">Todos los datos se sincronizan en tiempo real entre dispositivos.</span>`;
+  } else {
+    el.innerHTML = `<span style="color:var(--violet)">🔧 Modo local activo</span><br>
+    <span style="font-size:12px">Los datos se guardan solo en este dispositivo. Configura Firebase para sincronizar en la nube.</span>`;
+  }
+}
+
+// ══════════════════════════════════════════════
+//  STORAGE LAYER — abstracts Firebase vs localStorage
+// ══════════════════════════════════════════════
+const LOCAL_DB = {
+  asistencia:   ()=>JSON.parse(localStorage.getItem('db_asistencia')  ||'[]'),
+  conferencias: ()=>JSON.parse(localStorage.getItem('db_conferencias')||'[]'),
+  qrConf:       ()=>JSON.parse(localStorage.getItem('db_qrconf')      ||'[]'),
+  horarios:     ()=>JSON.parse(localStorage.getItem('db_horarios')    ||'[]'),
+  eventos:      ()=>JSON.parse(localStorage.getItem('db_eventos')     ||'[]'),
+};
+
+async function dbAdd(col, doc){
+  setSyncState('syncing');
+  if(FIREBASE_MODE){
+    try {
+      await db.collection(col).doc(doc.id).set(doc);
+      setSyncState('synced');
+    } catch(e){ setSyncState('error'); showToast('❌ Error guardando: '+e.message); throw e; }
+  } else {
+    const arr = LOCAL_DB[col]();
+    arr.unshift(doc);
+    localStorage.setItem('db_'+col, JSON.stringify(arr));
+    setSyncState('synced');
+  }
+}
+
+async function dbGetAll(col, opts={}){
+  if(FIREBASE_MODE){
+    try {
+      let q = db.collection(col);
+      if(opts.where) q = q.where(...opts.where);
+      if(opts.orderBy) q = q.orderBy(opts.orderBy, opts.dir||'desc');
+      if(opts.limit) q = q.limit(opts.limit);
+      const snap = await q.get();
+      return snap.docs.map(d=>d.data());
+    } catch(e){ setSyncState('error'); return []; }
+  } else {
+    let arr = LOCAL_DB[col]();
+    if(opts.where){
+      const [field,,val] = opts.where;
+      arr = arr.filter(r=>r[field]===val);
+    }
+    return arr;
+  }
+}
+
+async function dbDelete(col, id){
+  setSyncState('syncing');
+  if(FIREBASE_MODE){
+    try { await db.collection(col).doc(id).delete(); setSyncState('synced'); }
+    catch(e){ setSyncState('error'); showToast('❌ Error: '+e.message); }
+  } else {
+    const arr = LOCAL_DB[col]().filter(r=>r.id!==id);
+    localStorage.setItem('db_'+col, JSON.stringify(arr));
+    setSyncState('synced');
+  }
+}
+
+// ══════════════════════════════════════════════
+//  APP STATE
+// ══════════════════════════════════════════════
+let APP = {
+  user: {},
+  geo:  { inside:false, lat:null, lng:null, dist:null },
+  geoConfig: {
+    lat:   parseFloat(localStorage.getItem('geo_lat'))   || 19.7763,
+    lng:   parseFloat(localStorage.getItem('geo_lng'))   || -104.3601,
+    radio: parseInt(localStorage.getItem('geo_radio'))   || 100
+  },
+  histFilter: 'todos',
+  confFilter: 'todas',
+  diaFilter:  'LUN',
+  scanConfId: null,
+  allAsistencia: [],
+  allConfs: [],
+};
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+
+// ══════════════════════════════════════════════
+//  LOGIN
+// ══════════════════════════════════════════════
+let selectedRole = { label:'Administrador', key:'ADMIN', cat:'administrativo' };
+function selectRole(el,label,key){
+  document.querySelectorAll('.role-card').forEach(c=>c.classList.remove('sel'));
+  el.classList.add('sel');
+  const catMap={ADMIN:'administrativo',DOCENTE:'docente',ADMIN_STAFF:'administrativo',ALUMNO:'alumno'};
+  selectedRole={label,key,cat:catMap[key]};
+}
+function doLogin(){
+  const name=document.getElementById('login-name').value.trim();
+  const id=document.getElementById('login-id').value.trim();
+  if(!name||!id){ showToast('⚠️ Ingresa nombre y número de empleado'); return; }
+  APP.user={name,id,role:selectedRole.key,cat:selectedRole.cat,label:selectedRole.label};
+  document.getElementById('hdr-role').textContent=selectedRole.key;
+  document.getElementById('hdr-name').textContent=name.split(' ')[0];
+  document.getElementById('hdr-avatar').textContent=name.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
+  document.getElementById('as-nombre').value=name;
+  document.getElementById('as-id').value=id;
+  document.getElementById('as-cat').value=selectedRole.cat;
+  if(selectedRole.key==='ALUMNO'||selectedRole.key==='DOCENTE') document.getElementById('nav-admin').style.display='none';
+  document.getElementById('login-screen').style.display='none';
+  actualizarFBStatus();
+  renderDashboard();
+  solicitarGPS();
+}
+
+// ══════════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════════
+function navigate(btn,page){
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  if(page==='dashboard') renderDashboard();
+  if(page==='conferencias') cargarConferencias();
+  if(page==='horarios') renderHorarios();
+  if(page==='eventos') cargarEventos();
+  if(page==='reportes'){ renderReportes(); actualizarFBStatus(); }
+}
+function switchTab(btn,all,active){
+  all.forEach(id=>document.getElementById(id).style.display=(id===active)?'block':'none');
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ══════════════════════════════════════════════
+//  GEOFENCING
+// ══════════════════════════════════════════════
+function haversine(la1,ln1,la2,ln2){
+  const R=6371000,dLa=(la2-la1)*Math.PI/180,dLn=(ln2-ln1)*Math.PI/180;
+  const a=Math.sin(dLa/2)**2+Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dLn/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function solicitarGPS(){
+  const box=document.getElementById('geo-status');
+  const sub=document.getElementById('geo-sub-text');
+  box.className='geo-box checking';
+  box.querySelector('.geo-icon').textContent='📡';
+  box.querySelector('.geo-title').textContent='Verificando ubicación…';
+  sub.textContent='Obteniendo señal GPS';
+  setBtnsGeo(false);
+  document.getElementById('geo-radio-lbl').textContent=APP.geoConfig.radio+' m';
+  if(!navigator.geolocation){ setGeoDemo(box,sub); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos=>{
+      const{latitude:la,longitude:ln,accuracy:ac}=pos.coords;
+      const dist=haversine(la,ln,APP.geoConfig.lat,APP.geoConfig.lng);
+      APP.geo={inside:dist<=APP.geoConfig.radio,lat:la,lng:ln,dist:Math.round(dist)};
+      if(APP.geo.inside){
+        box.className='geo-box inside';
+        box.querySelector('.geo-icon').textContent='✅';
+        box.querySelector('.geo-title').textContent='Dentro del plantel';
+        sub.textContent=`A ${APP.geo.dist} m · Precisión ±${Math.round(ac)} m`;
+      } else {
+        box.className='geo-box outside';
+        box.querySelector('.geo-icon').textContent='🚫';
+        box.querySelector('.geo-title').textContent='Fuera del plantel';
+        sub.textContent=`Estás a ${APP.geo.dist} m (máx. ${APP.geoConfig.radio} m)`;
+      }
+      setBtnsGeo(APP.geo.inside);
+    },
+    ()=>setGeoDemo(box,sub),
+    {enableHighAccuracy:true,timeout:10000}
+  );
+}
+function setGeoDemo(box,sub){
+  APP.geo={inside:true,lat:APP.geoConfig.lat,lng:APP.geoConfig.lng,dist:30};
+  box.className='geo-box demo';
+  box.querySelector('.geo-icon').textContent='🔧';
+  box.querySelector('.geo-title').textContent='Modo demostración';
+  sub.textContent='GPS no disponible — simulando dentro del plantel';
+  setBtnsGeo(true);
+}
+function setBtnsGeo(on){
+  document.getElementById('btn-entrada').disabled=!on;
+  document.getElementById('btn-salida').disabled=!on;
+}
+
+// ══════════════════════════════════════════════
+//  ASISTENCIA
+// ══════════════════════════════════════════════
+function registrarAsistencia(tipo){
+  const nombre=document.getElementById('as-nombre').value.trim();
+  const cat=document.getElementById('as-cat').value;
+  const empId=document.getElementById('as-id').value.trim();
+  if(!nombre||!cat||!empId){ showToast('⚠️ Completa todos los campos'); return; }
+  openModal(
+    `${tipo==='ENTRADA'?'✅':'🚪'} Confirmar ${tipo.toLowerCase()}`,
+    `<b>${nombre}</b><br>${cat} · ${empId}<br><br>
+     Hora: <b>${new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})}</b><br>
+     Ubicación: <b style="color:${APP.geo.inside?'#10B981':'#8B5CF6'}">${APP.geo.inside?`✅ GPS verificado (${APP.geo.dist} m)`:'🔧 Demo'}</b><br>
+     Base de datos: <b style="color:${FIREBASE_MODE?'#10B981':'#8B5CF6'}">${FIREBASE_MODE?'☁️ Firebase':'🔧 Local'}</b>`,
+    async ()=>{
+      const now=new Date();
+      const reg={
+        id:uid(),tipo,nombre,cat,empId,
+        ts:now.toISOString(),
+        fecha:now.toLocaleDateString('es-MX'),
+        hora:now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}),
+        lat:APP.geo.lat,lng:APP.geo.lng,dist:APP.geo.dist,inside:APP.geo.inside,
+        registradoPor:APP.user.name
+      };
+      try {
+        await dbAdd('asistencia',reg);
+        showToast(`${tipo==='ENTRADA'?'✅':'🚪'} ${tipo} guardada${FIREBASE_MODE?' en Firebase':' localmente'}`);
+        APP.allAsistencia.unshift(reg);
+        renderDashboard();
+      } catch(e){ showToast('❌ Error guardando'); }
+    }
+  );
+}
+
+async function cargarHistorial(){
+  const lista=document.getElementById('historial-lista');
+  lista.innerHTML='<div class="empty"><div class="empty-icon">⏳</div><div class="empty-title">Cargando…</div></div>';
+  APP.allAsistencia = await dbGetAll('asistencia',{orderBy:'ts',dir:'desc'});
+  renderHistorial();
+}
+function setHistFilter(btn){
+  document.querySelectorAll('[data-f]').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  APP.histFilter=btn.dataset.f;
+  renderHistorial();
+}
+function filtrarHistorial(search){
+  renderHistorial(search);
+}
+function renderHistorial(search=''){
+  const lista=document.getElementById('historial-lista');
+  let items=[...APP.allAsistencia];
+  if(search) items=items.filter(r=>r.nombre.toLowerCase().includes(search.toLowerCase())||r.empId.toLowerCase().includes(search.toLowerCase()));
+  if(APP.histFilter!=='todos') items=items.filter(r=>r.tipo===APP.histFilter||r.cat===APP.histFilter);
+  if(!items.length){ lista.innerHTML='<div class="empty"><div class="empty-icon">📋</div><div class="empty-title">Sin registros</div></div>'; return; }
+  lista.innerHTML=items.slice(0,50).map(r=>`
+    <div class="list-item">
+      <div class="list-item-icon ${r.tipo==='ENTRADA'?'li-green':'li-red'}">${r.tipo==='ENTRADA'?'✅':'🚪'}</div>
+      <div class="list-item-body">
+        <div class="li-title">${r.nombre}</div>
+        <div class="li-sub">${r.empId} · <span class="badge ${r.tipo==='ENTRADA'?'badge-green':'badge-red'}">${r.tipo}</span></div>
+      </div>
+      <div class="list-item-meta"><div class="li-time">${r.hora}</div><div class="li-date">${r.fecha}</div></div>
+    </div>`).join('');
+}
+
+// ══════════════════════════════════════════════
+//  QR PERSONAL
+// ══════════════════════════════════════════════
+function generatePersonalQR(){
+  const wrap=document.getElementById('qr-personal-canvas');
+  wrap.innerHTML='';
+  const data=JSON.stringify({type:'personal',userId:APP.user.id,name:APP.user.name,cat:APP.user.cat,ts:Date.now()});
+  new QRCode(wrap,{text:data,width:180,height:180,colorDark:'#1E293B',colorLight:'#FFFFFF'});
+  document.getElementById('qr-personal-name').textContent=APP.user.name||'—';
+  document.getElementById('qr-personal-id').textContent=(APP.user.id||'—')+' · '+(APP.user.label||'');
+}
+
+// ══════════════════════════════════════════════
+//  CONFERENCIAS
+// ══════════════════════════════════════════════
+async function crearConferencia(){
+  const nombre=document.getElementById('cn-nombre').value.trim();
+  const ponente=document.getElementById('cn-ponente').value.trim();
+  const lugar=document.getElementById('cn-lugar').value.trim();
+  const fecha=document.getElementById('cn-fecha').value;
+  const inicio=document.getElementById('cn-inicio').value;
+  const fin=document.getElementById('cn-fin').value;
+  const cap=parseInt(document.getElementById('cn-cap').value)||50;
+  const tipo=document.getElementById('cn-tipo').value;
+  if(!nombre||!ponente||!lugar||!fecha||!inicio||!fin){ showToast('⚠️ Completa los campos requeridos'); return; }
+  const conf={
+    id:uid(),nombre,ponente,lugar,fecha,inicio,fin,cap,tipo,
+    creadoPor:APP.user.name,ts:new Date().toISOString(),
+    qrData:JSON.stringify({type:'conf',confId:'__ID__',nombre,fecha})
+  };
+  conf.qrData=JSON.stringify({type:'conf',confId:conf.id,nombre,fecha});
+  try {
+    await dbAdd('conferencias',conf);
+    showToast('🎤 Conferencia creada');
+    openModalQR(conf);
+    ['cn-nombre','cn-ponente','cn-lugar','cn-fecha','cn-inicio','cn-fin','cn-cap'].forEach(id=>document.getElementById(id).value='');
+    cargarConferencias();
+  } catch(e){ showToast('❌ Error: '+e.message); }
+}
+
+async function cargarConferencias(){
+  const lista=document.getElementById('conf-lista');
+  lista.innerHTML='<div class="empty"><div class="empty-icon">⏳</div><div class="empty-title">Cargando…</div></div>';
+  APP.allConfs=await dbGetAll('conferencias',{orderBy:'ts',dir:'desc'});
+  renderConferencias();
+}
+
+function getEstado(fecha,inicio,fin){
+  const now=new Date(),s=new Date(fecha+'T'+inicio),e=new Date(fecha+'T'+fin);
+  if(now<s) return 'proxima'; if(now>e) return 'finalizada'; return 'activa';
+}
+function renderConferencias(){
+  const lista=document.getElementById('conf-lista');
+  let items=[...APP.allConfs];
+  if(!items.length){ lista.innerHTML='<div class="empty"><div class="empty-icon">🎤</div><div class="empty-title">Sin conferencias</div><div class="empty-sub">Crea una en + Nueva</div></div>'; return; }
+  const badgeMap={proxima:'badge-amber',activa:'badge-green',finalizada:'badge-violet'};
+  const labelMap={proxima:'Próxima',activa:'● Activa',finalizada:'Finalizada'};
+  const colorMap={activa:'green',finalizada:'violet'};
+  lista.innerHTML=items.map(c=>{
+    const est=getEstado(c.fecha,c.inicio,c.fin);
+    return `<div class="conf-card ${colorMap[est]||''}">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px">
+        <div class="conf-name">${c.nombre}</div>
+        <span class="badge ${badgeMap[est]}">${labelMap[est]}</span>
+      </div>
+      <div class="conf-meta">
+        <span>👤 ${c.ponente}</span><span>📍 ${c.lugar}</span>
+        <span>📅 ${c.fecha}</span><span>🕐 ${c.inicio}–${c.fin}</span>
+      </div>
+      <div class="conf-actions">
+        <button class="btn btn-ghost btn-sm" onclick="verQRConf('${c.id}')">📲 QR</button>
+        <button class="btn btn-teal btn-sm" onclick="irEscanear('${c.id}')">📷 Escanear</button>
+        <button class="btn btn-red btn-sm" onclick="eliminarConf('${c.id}')">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+function verQRConf(confId){
+  const conf=APP.allConfs.find(c=>c.id===confId);
+  if(conf) openModalQR(conf);
+}
+function openModalQR(conf){
+  document.getElementById('modal-title').textContent='📲 QR de la conferencia';
+  document.getElementById('modal-body').textContent=`${conf.nombre} · ${conf.fecha} · ${conf.inicio}`;
+  const extra=document.getElementById('modal-extra');
+  extra.innerHTML=`<div class="qr-wrapper" style="margin:12px 0"><div id="qr-conf-${conf.id}"></div>
+    <div class="qr-label">${conf.nombre}</div>
+    <div class="qr-sub">Los alumnos escanean este QR para registrar asistencia</div></div>`;
+  document.getElementById('modal-ok').style.display='none';
+  document.getElementById('main-modal').classList.add('open');
+  setTimeout(()=>{
+    const el=document.getElementById('qr-conf-'+conf.id);
+    if(el&&!el.querySelector('canvas')) new QRCode(el,{text:conf.qrData||conf.id,width:180,height:180,colorDark:'#1E293B',colorLight:'#FFFFFF'});
+  },80);
+}
+function irEscanear(confId){
+  APP.scanConfId=confId;
+  // Navigate to conferencias and open escanear tab
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn')[2].classList.add('active');
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-conferencias').classList.add('active');
+  ['ctab-lista','ctab-nueva','ctab-escanear'].forEach(id=>document.getElementById(id).style.display='none');
+  document.getElementById('ctab-escanear').style.display='block';
+  document.querySelectorAll('#page-conferencias .tab').forEach((b,i)=>b.classList.toggle('active',i===2));
+  fillScanSel();
+  document.getElementById('scan-conf-sel').value=confId;
+  updateScanConf();
+}
+async function eliminarConf(confId){
+  if(!confirm('¿Eliminar esta conferencia y todos sus registros de asistencia?')) return;
+  await dbDelete('conferencias',confId);
+  // Also delete related qrConf records (local only for now)
+  if(!FIREBASE_MODE){
+    const arr=JSON.parse(localStorage.getItem('db_qrconf')||'[]').filter(q=>q.confId!==confId);
+    localStorage.setItem('db_qrconf',JSON.stringify(arr));
+  }
+  showToast('🗑️ Conferencia eliminada');
+  cargarConferencias();
+}
+async function fillScanSel(){
+  const sel=document.getElementById('scan-conf-sel');
+  const confs=await dbGetAll('conferencias',{orderBy:'ts',dir:'desc'});
+  APP.allConfs=confs;
+  sel.innerHTML='<option value="">Elegir conferencia…</option>';
+  confs.forEach(c=>sel.innerHTML+=`<option value="${c.id}">${c.nombre} (${c.fecha})</option>`);
+  if(APP.scanConfId) sel.value=APP.scanConfId;
+}
+async function updateScanConf(){
+  const confId=document.getElementById('scan-conf-sel').value;
+  APP.scanConfId=confId||null;
+  const infoBox=document.getElementById('scan-conf-info');
+  if(!confId){ infoBox.style.display='none'; renderScanAsistentes([]); return; }
+  const conf=APP.allConfs.find(c=>c.id===confId);
+  if(!conf){ infoBox.style.display='none'; return; }
+  infoBox.style.display='block';
+  document.getElementById('scan-conf-name').textContent=conf.nombre;
+  document.getElementById('scan-conf-detail').textContent=`${conf.ponente} · ${conf.lugar} · ${conf.inicio}–${conf.fin}`;
+  const regs=await dbGetAll('qrConf',{where:['confId','==',confId]});
+  const asist=regs.filter(r=>r.tipo==='ENTRADA').length;
+  document.getElementById('scan-progress').style.width=Math.round(asist/conf.cap*100)+'%';
+  document.getElementById('scan-capacity').textContent=`${asist} / ${conf.cap} asistentes`;
+  const est=getEstado(conf.fecha,conf.inicio,conf.fin);
+  const badge=document.getElementById('scan-conf-badge');
+  badge.className='badge '+(est==='activa'?'badge-green':est==='proxima'?'badge-amber':'badge-violet');
+  badge.textContent=est==='activa'?'● Activa':est==='proxima'?'Próxima':'Finalizada';
+  renderScanAsistentes(regs);
+}
+function simularEscaneoQR(){
+  if(!APP.scanConfId){ showToast('⚠️ Selecciona una conferencia'); return; }
+  const alumnos=['María López','Carlos Sánchez','Ana Pérez','Luis Martínez','Sofia Torres','Diego Ramírez'];
+  const matriculas=['ALU-001','ALU-002','ALU-003','ALU-004','ALU-005','ALU-006'];
+  const idx=Math.floor(Math.random()*alumnos.length);
+  registrarQRAsistencia(alumnos[idx],matriculas[idx],'ENTRADA');
+}
+function registrarQRManual(tipo){
+  const nombre=document.getElementById('man-nombre').value.trim();
+  const matricula=document.getElementById('man-matricula').value.trim();
+  if(!nombre||!matricula){ showToast('⚠️ Ingresa nombre y matrícula'); return; }
+  if(!APP.scanConfId){ showToast('⚠️ Selecciona una conferencia'); return; }
+  registrarQRAsistencia(nombre,matricula,tipo);
+  document.getElementById('man-nombre').value='';
+  document.getElementById('man-matricula').value='';
+}
+async function registrarQRAsistencia(nombre,matricula,tipo){
+  const now=new Date();
+  const reg={
+    id:uid(),confId:APP.scanConfId,tipo,nombre,matricula,
+    ts:now.toISOString(),
+    fecha:now.toLocaleDateString('es-MX'),
+    hora:now.toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'})
+  };
+  await dbAdd('qrConf',reg);
+  showToast(`${tipo==='ENTRADA'?'✅':'🚪'} ${nombre} — ${tipo}`);
+  updateScanConf();
+}
+function renderScanAsistentes(items=[]){
+  const lista=document.getElementById('scan-asistentes-lista');
+  if(!items.length){ lista.innerHTML='<div class="empty"><div class="empty-icon">👥</div><div class="empty-title">Sin registros</div></div>'; return; }
+  lista.innerHTML=items.slice(0,30).map(r=>`
+    <div class="list-item" style="padding:10px 12px">
+      <div class="list-item-icon ${r.tipo==='ENTRADA'?'li-green':'li-red'}" style="width:32px;height:32px;font-size:14px">${r.tipo==='ENTRADA'?'✅':'🚪'}</div>
+      <div class="list-item-body"><div class="li-title" style="font-size:13px">${r.nombre}</div><div class="li-sub">${r.matricula}</div></div>
+      <div class="list-item-meta"><div class="li-time" style="font-size:11px">${r.hora}</div></div>
+    </div>`).join('');
+}
+
+// ══════════════════════════════════════════════
+//  HORARIOS (local — no need real-time for schedules)
+// ══════════════════════════════════════════════
+async function agregarHorario(){
+  const tipo=document.getElementById('hn-tipo').value;
+  const nombre=document.getElementById('hn-nombre').value.trim();
+  const docente=document.getElementById('hn-docente').value.trim();
+  const aula=document.getElementById('hn-aula').value.trim();
+  const dia=document.getElementById('hn-dia').value;
+  const inicio=document.getElementById('hn-inicio').value;
+  const fin=document.getElementById('hn-fin').value;
+  if(!nombre||!docente||!aula){ showToast('⚠️ Completa los campos'); return; }
+  const hor={id:uid(),tipo,nombre,docente,aula,dia,inicio,fin};
+  await dbAdd('horarios',hor);
+  showToast('📅 Horario agregado');
+  ['hn-nombre','hn-docente','hn-aula'].forEach(id=>document.getElementById(id).value='');
+  renderHorarios();
+}
+function setDiaFilter(btn){
+  document.querySelectorAll('#dia-chips .chip').forEach(c=>c.classList.remove('active'));
+  btn.classList.add('active');
+  APP.diaFilter=btn.dataset.d;
+  renderHorarios();
+}
+async function renderHorarios(){
+  const lista=document.getElementById('horario-lista');
+  const all=await dbGetAll('horarios');
+  const items=all.filter(h=>h.tipo!=='guardia'&&(h.dia===APP.diaFilter||h.dia==='TODOS')).sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  if(!items.length){ lista.innerHTML='<div class="empty"><div class="empty-icon">📚</div><div class="empty-title">Sin clases</div><div class="empty-sub">Agrega en + Agregar</div></div>'; return; }
+  const diaLabel={LUN:'LUNES',MAR:'MARTES',MIE:'MIÉRCOLES',JUE:'JUEVES',VIE:'VIERNES'};
+  lista.innerHTML=`<div class="card" style="padding:14px 16px">
+    <div class="sched-day">${diaLabel[APP.diaFilter]||APP.diaFilter}</div>
+    ${items.map(h=>`<div class="sched-item">
+      <div class="sched-time">${h.inicio}</div>
+      <div class="sched-content"><div class="sched-title">${h.nombre}</div><div class="sched-detail">👩‍🏫 ${h.docente} · 📍 ${h.aula} · hasta ${h.fin}</div></div>
+      <button onclick="eliminarHorario('${h.id}')" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:14px">✕</button>
+    </div>`).join('')}
+  </div>`;
+}
+async function renderGuardias(){
+  const lista=document.getElementById('guardias-lista');
+  const all=await dbGetAll('horarios');
+  const items=all.filter(h=>h.tipo==='guardia');
+  if(!items.length){ lista.innerHTML='<div class="empty"><div class="empty-icon">🔒</div><div class="empty-title">Sin guardias</div></div>'; return; }
+  lista.innerHTML=items.map(h=>`
+    <div class="list-item">
+      <div class="list-item-icon li-amber">🔒</div>
+      <div class="list-item-body"><div class="li-title">${h.nombre}</div><div class="li-sub">👤 ${h.docente} · ${h.dia} · ${h.inicio}–${h.fin}</div></div>
+      <button onclick="eliminarHorario('${h.id}')" style="background:none;border:none;color:var(--text3);cursor:pointer">✕</button>
+    </div>`).join('');
+}
+async function eliminarHorario(id){
+  await dbDelete('horarios',id);
+  renderHorarios();
+  renderGuardias();
+}
+
+// ══════════════════════════════════════════════
+//  EVENTOS
+// ══════════════════════════════════════════════
+async function crearEvento(){
+  const nombre=document.getElementById('ev-nombre').value.trim();
+  const tipo=document.getElementById('ev-tipo').value;
+  const fecha=document.getElementById('ev-fecha').value;
+  const inicio=document.getElementById('ev-inicio').value;
+  const fin=document.getElementById('ev-fin').value;
+  const lugar=document.getElementById('ev-lugar').value.trim();
+  const resp=document.getElementById('ev-resp').value.trim();
+  if(!nombre||!fecha||!lugar){ showToast('⚠️ Completa los campos requeridos'); return; }
+  const ev={id:uid(),nombre,tipo,fecha,inicio,fin,lugar,resp,creadoPor:APP.user.name,ts:new Date().toISOString()};
+  await dbAdd('eventos',ev);
+  showToast('🎉 Evento creado');
+  ['ev-nombre','ev-fecha','ev-inicio','ev-fin','ev-lugar','ev-resp'].forEach(id=>document.getElementById(id).value='');
+  cargarEventos();
+}
+async function cargarEventos(){
+  const lista=document.getElementById('eventos-lista');
+  lista.innerHTML='<div class="empty"><div class="empty-icon">⏳</div><div class="empty-title">Cargando…</div></div>';
+  const items=await dbGetAll('eventos',{orderBy:'fecha',dir:'asc'});
+  if(!items.length){ lista.innerHTML='<div class="empty"><div class="empty-icon">🎉</div><div class="empty-title">Sin eventos</div><div class="empty-sub">Crea el primero en + Nuevo</div></div>'; return; }
+  const tipoIcon={ceremonia:'🎓',cultural:'🎨',deportivo:'⚽',academico:'📚',administrativo:'🗂️',otro:'📌'};
+  const tipoBadge={ceremonia:'badge-violet',cultural:'badge-teal',deportivo:'badge-green',academico:'badge-blue',administrativo:'badge-amber',otro:'badge-blue'};
+  const byMonth={};
+  items.forEach(ev=>{ const m=ev.fecha?ev.fecha.slice(0,7):'?'; if(!byMonth[m]) byMonth[m]=[]; byMonth[m].push(ev); });
+  const meses=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  lista.innerHTML=Object.entries(byMonth).map(([month,evs])=>`
+    <div class="sched-day" style="margin-bottom:10px">${month&&month.includes('-')?meses[parseInt(month.split('-')[1])-1]+' '+month.split('-')[0]:month}</div>
+    ${evs.map(ev=>`<div class="list-item" style="margin-bottom:8px">
+      <div class="list-item-icon li-teal">${tipoIcon[ev.tipo]||'📌'}</div>
+      <div class="list-item-body"><div class="li-title">${ev.nombre}</div><div class="li-sub">📍 ${ev.lugar} · ${ev.inicio||''}${ev.fin?' – '+ev.fin:''}</div><div style="margin-top:4px"><span class="badge ${tipoBadge[ev.tipo]||'badge-blue'}">${ev.tipo}</span></div></div>
+      <div class="list-item-meta"><div class="li-date">${ev.fecha}</div><button onclick="eliminarEvento('${ev.id}')" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:12px;margin-top:4px">✕</button></div>
+    </div>`).join('')}`).join('');
+}
+async function eliminarEvento(id){ await dbDelete('eventos',id); cargarEventos(); }
+
+// ══════════════════════════════════════════════
+//  DASHBOARD
+// ══════════════════════════════════════════════
+async function renderDashboard(){
+  const dias=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  const meses=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const now=new Date();
+  document.getElementById('dash-date').textContent=`${dias[now.getDay()]}, ${now.getDate()} de ${meses[now.getMonth()]} de ${now.getFullYear()}`;
+  const hoy=now.toLocaleDateString('es-MX');
+
+  const [allAs,allConfs,allEvs,allHors]=await Promise.all([
+    dbGetAll('asistencia',{orderBy:'ts',dir:'desc'}),
+    dbGetAll('conferencias'),
+    dbGetAll('eventos'),
+    dbGetAll('horarios')
+  ]);
+  APP.allAsistencia=allAs;
+  APP.allConfs=allConfs;
+
+  const regsHoy=allAs.filter(r=>r.fecha===hoy);
+  const lastAction={};
+  [...allAs].reverse().forEach(r=>{ if(!lastAction[r.empId]) lastAction[r.empId]=r.tipo; });
+  const dentro=Object.values(lastAction).filter(t=>t==='ENTRADA').length;
+
+  document.getElementById('ds-total').textContent=regsHoy.length;
+  document.getElementById('ds-dentro').textContent=dentro;
+  document.getElementById('ds-confs').textContent=allConfs.filter(c=>c.fecha===hoy).length;
+  document.getElementById('ds-eventos').textContent=allEvs.filter(e=>e.fecha===hoy).length;
+
+  // Presentes
+  const presEl=document.getElementById('dash-presentes');
+  const presentes=Object.entries(lastAction).filter(([,t])=>t==='ENTRADA').map(([id])=>allAs.find(r=>r.empId===id)).filter(Boolean);
+  presEl.innerHTML=presentes.length?presentes.slice(0,5).map(r=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)">
+      <div class="avatar" style="width:28px;height:28px;font-size:11px">${r.nombre.split(' ').map(w=>w[0]).slice(0,2).join('')}</div>
+      <div style="flex:1"><div style="font-size:13px;font-weight:600">${r.nombre}</div><div style="font-size:11px;color:var(--text2)">${r.cat} · desde ${r.hora}</div></div>
+      <span class="badge badge-green">● Dentro</span>
+    </div>`).join('')+(presentes.length>5?`<div style="font-size:12px;color:var(--text2);text-align:center;padding-top:8px">+${presentes.length-5} más</div>`:'')
+    :'<div style="font-size:13px;color:var(--text2)">Nadie registrado aún hoy</div>';
+
+  // Próximas
+  const diasHoyKey={0:'DOM',1:'LUN',2:'MAR',3:'MIE',4:'JUE',5:'VIE',6:'SAB'}[now.getDay()];
+  const proxConfs=allConfs.filter(c=>c.fecha===hoy).map(c=>({emoji:'🎤',title:c.nombre,time:`${c.inicio}–${c.fin}`,sub:c.lugar}));
+  const proxEvs=allEvs.filter(e=>e.fecha===hoy).map(e=>({emoji:'🎉',title:e.nombre,time:e.inicio||'',sub:e.lugar}));
+  const proxHors=allHors.filter(h=>h.dia===diasHoyKey||h.dia==='TODOS').map(h=>({emoji:'📚',title:h.nombre,time:`${h.inicio}–${h.fin}`,sub:h.aula}));
+  const allProx=[...proxConfs,...proxEvs,...proxHors];
+  document.getElementById('dash-proximas').innerHTML=allProx.length?allProx.map(a=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)">
+      <div class="list-item-icon li-blue" style="width:32px;height:32px;font-size:14px;flex-shrink:0">${a.emoji}</div>
+      <div style="flex:1"><div style="font-size:13px;font-weight:600">${a.title}</div><div style="font-size:11px;color:var(--text2)">${a.time} · ${a.sub}</div></div>
+    </div>`).join('')
+    :'<div style="font-size:13px;color:var(--text2)">Sin actividades programadas hoy</div>';
+
+  // Recientes
+  document.getElementById('dash-recientes').innerHTML=allAs.slice(0,5).map(r=>`
+    <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)">
+      <div style="font-size:18px">${r.tipo==='ENTRADA'?'✅':'🚪'}</div>
+      <div style="flex:1"><div style="font-size:13px;font-weight:600">${r.nombre}</div><div style="font-size:11px;color:var(--text2)">${r.tipo} · ${r.hora}</div></div>
+      <span class="badge ${r.tipo==='ENTRADA'?'badge-green':'badge-red'}" style="font-size:9px">${r.tipo}</span>
+    </div>`).join('')||'<div style="font-size:13px;color:var(--text2)">Sin registros recientes</div>';
+}
+
+// ══════════════════════════════════════════════
+//  REPORTES
+// ══════════════════════════════════════════════
+async function renderReportes(){
+  const [allAs,allConfs,allQr]=await Promise.all([dbGetAll('asistencia'),dbGetAll('conferencias'),dbGetAll('qrConf')]);
+  const docentes=new Set(allAs.filter(r=>r.cat==='docente').map(r=>r.empId)).size;
+  const alumnos=new Set(allQr.map(q=>q.matricula)).size;
+  document.getElementById('rep-resumen').innerHTML=`
+    <div class="stats-grid" style="margin-bottom:0">
+      <div class="stat-card blue"><div class="stat-num">${allAs.length}</div><div class="stat-lbl">Total registros</div></div>
+      <div class="stat-card green"><div class="stat-num">${docentes}</div><div class="stat-lbl">Docentes únicos</div></div>
+      <div class="stat-card amber"><div class="stat-num">${allConfs.length}</div><div class="stat-lbl">Conferencias</div></div>
+      <div class="stat-card red"><div class="stat-num">${alumnos}</div><div class="stat-lbl">Alumnos en confs</div></div>
+    </div>`;
+}
+function guardarConfig(){
+  APP.geoConfig.lat=parseFloat(document.getElementById('cfg-lat').value);
+  APP.geoConfig.lng=parseFloat(document.getElementById('cfg-lng').value);
+  APP.geoConfig.radio=parseInt(document.getElementById('cfg-radio').value);
+  localStorage.setItem('geo_lat',APP.geoConfig.lat);
+  localStorage.setItem('geo_lng',APP.geoConfig.lng);
+  localStorage.setItem('geo_radio',APP.geoConfig.radio);
+  document.getElementById('geo-radio-lbl').textContent=APP.geoConfig.radio+' m';
+  showToast('⚙️ Configuración guardada');
+  solicitarGPS();
+}
+async function exportarCSV(tipo){
+  let items=[], headers=[], rows=[], name='';
+  if(tipo==='asistencia'){
+    items=await dbGetAll('asistencia');
+    headers=['ID','Tipo','Nombre','Cat','Empleado','Fecha','Hora','GPS'];
+    rows=items.map(r=>[r.id,r.tipo,r.nombre,r.cat,r.empId,r.fecha,r.hora,r.inside?'SÍ':'DEMO']);
+    name='asistencia.csv';
+  } else if(tipo==='conferencias'){
+    items=await dbGetAll('qrConf');
+    const confs=await dbGetAll('conferencias');
+    headers=['ID','Conferencia','Nombre','Matrícula','Tipo','Fecha','Hora'];
+    rows=items.map(q=>{ const c=confs.find(x=>x.id===q.confId); return [q.id,c?c.nombre:'',q.nombre,q.matricula,q.tipo,q.fecha,q.hora]; });
+    name='conferencias_asistencia.csv';
+  } else {
+    items=await dbGetAll('eventos');
+    headers=['ID','Nombre','Tipo','Fecha','Inicio','Fin','Lugar','Responsable'];
+    rows=items.map(e=>[e.id,e.nombre,e.tipo,e.fecha,e.inicio||'',e.fin||'',e.lugar,e.resp||'']);
+    name='eventos.csv';
+  }
+  const csv=[headers.join(','),...rows.map(r=>r.map(v=>'"'+(v||'')+'"').join(','))].join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=name; a.click();
+  showToast('📤 '+name+' descargado');
+}
+
+// ══════════════════════════════════════════════
+//  MODAL / TOAST
+// ══════════════════════════════════════════════
+function openModal(title,body,onConfirm){
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-body').innerHTML=body;
+  document.getElementById('modal-extra').innerHTML='';
+  const ok=document.getElementById('modal-ok');
+  ok.style.display='';
+  ok.onclick=()=>{ closeModal(); onConfirm(); };
+  document.getElementById('main-modal').classList.add('open');
+}
+function closeModal(){ document.getElementById('main-modal').classList.remove('open'); }
+let _tt;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(_tt); _tt=setTimeout(()=>t.classList.remove('show'),3200);
+}
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded',()=>{
+  const today=new Date().toISOString().slice(0,10);
+  ['cn-fecha','ev-fecha'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=today; });
+  document.getElementById('cn-inicio').value='09:00';
+  document.getElementById('cn-fin').value='11:00';
+  document.getElementById('ev-inicio').value='09:00';
+  document.getElementById('ev-fin').value='12:00';
+  document.getElementById('cfg-lat').value=APP.geoConfig.lat;
+  document.getElementById('cfg-lng').value=APP.geoConfig.lng;
+  document.getElementById('cfg-radio').value=APP.geoConfig.radio;
+
+  // Auto-load saved Firebase config
+  const saved=localStorage.getItem('fb_config');
+  if(saved){
+    try {
+      const cfg=JSON.parse(saved);
+      // Pre-fill fields
+      Object.keys(cfg).forEach(k=>{ const el=document.getElementById('fb-'+k); if(el) el.value=cfg[k]; });
+      initFirebase(cfg);
+    } catch(e){ /* ignore */ }
+  }
+});
+</script>
+</body>
+</html>
